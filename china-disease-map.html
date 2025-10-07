@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SaTScan Disease Clusters - China</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a2e;
+        }
+        
+        #map {
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 350px;
+            max-height: 90vh;
+            overflow-y: auto;
+            background: rgba(26, 26, 46, 0.95);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            color: white;
+            backdrop-filter: blur(10px);
+        }
+        
+        .info-panel h1 {
+            font-size: 1.3em;
+            color: #4da6ff;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .info-panel h2 {
+            font-size: 0.95em;
+            color: #a8dadc;
+            margin-bottom: 15px;
+            text-align: center;
+            font-weight: normal;
+            font-style: italic;
+        }
+        
+        .methodology {
+            background: rgba(77, 166, 255, 0.1);
+            border-left: 3px solid #4da6ff;
+            padding: 10px;
+            margin-bottom: 15px;
+            border-radius: 5px;
+            font-size: 0.8em;
+            line-height: 1.4;
+        }
+        
+        .methodology strong {
+            color: #4da6ff;
+        }
+        
+        .legend {
+            margin-top: 15px;
+        }
+        
+        .legend h3 {
+            font-size: 0.9em;
+            color: #4da6ff;
+            margin-bottom: 10px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            font-size: 0.8em;
+        }
+        
+        .legend-circle {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            margin-right: 10px;
+            border: 2px solid white;
+        }
+        
+        .stats {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(77, 166, 255, 0.3);
+        }
+        
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+            font-size: 0.85em;
+        }
+        
+        .stat-label {
+            color: #a8dadc;
+        }
+        
+        .stat-value {
+            color: #4da6ff;
+            font-weight: bold;
+        }
+        
+        .leaflet-popup-content-wrapper {
+            background: rgba(26, 26, 46, 0.95);
+            color: white;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .leaflet-popup-content {
+            margin: 15px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        
+        .popup-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #4da6ff;
+            margin-bottom: 8px;
+        }
+        
+        .popup-epicenter {
+            display: inline-block;
+            background: #ff6b6b;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+        
+        .disease-list {
+            margin-top: 8px;
+            padding-left: 0;
+            list-style: none;
+        }
+        
+        .disease-list li {
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .disease-list li:last-child {
+            border-bottom: none;
+        }
+        
+        .leaflet-popup-tip {
+            background: rgba(26, 26, 46, 0.95);
+        }
+        
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: rgba(77, 166, 255, 0.3);
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(77, 166, 255, 0.5);
+        }
+        
+        .export-btn {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: #4da6ff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(77, 166, 255, 0.4);
+            transition: all 0.3s;
+        }
+        
+        .export-btn:hover {
+            background: #3d8fd1;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(77, 166, 255, 0.6);
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    
+    <div class="info-panel">
+        <h1>Algorithm 2: SaTScan</h1>
+        <h2>Disease Clusters in China (2004-2021)</h2>
+        
+        <div class="methodology">
+            <strong>Method:</strong> Kulldorff's spatial scan statistic. Creates expanding circles (1-50 km radius), calculates likelihood ratios (observed vs expected cases), flags clusters with p < 0.01. Minimum 10 cases above background.
+        </div>
+        
+        <div class="legend">
+            <h3>Legend</h3>
+            <div class="legend-item">
+                <div class="legend-circle" style="background: #ff4444; width: 24px; height: 24px;"></div>
+                <span>Major Epicenters (5 clusters)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-circle" style="background: #ff6b6b; width: 20px; height: 20px;"></div>
+                <span>High Activity (4 clusters)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-circle" style="background: #ff9999; width: 16px; height: 16px;"></div>
+                <span>Medium Activity (2-3 clusters)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-circle" style="background: #ffcccc; width: 12px; height: 12px;"></div>
+                <span>Low Activity (1 cluster)</span>
+            </div>
+        </div>
+        
+        <div class="stats">
+            <div class="stat-item">
+                <span class="stat-label">Studies using SaTScan:</span>
+                <span class="stat-value">26 / 71 (36.6%)</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Provinces analyzed:</span>
+                <span class="stat-value">30</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Diseases tracked:</span>
+                <span class="stat-value">22</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Early detection:</span>
+                <span class="stat-value">3-5 days</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">BSADA target:</span>
+                <span class="stat-value">5-7 days</span>
+            </div>
+        </div>
+    </div>
+    
+    <button class="export-btn" onclick="alert('To export: Right-click on map → Save image as... or use screenshot tool (Windows: Win+Shift+S, Mac: Cmd+Shift+4)')">💾 Export Instructions</button>
+
+    <script>
+        // Initialize map centered on China
+        const map = L.map('map', {
+            center: [35.0, 105.0],
+            zoom: 5,
+            minZoom: 4,
+            maxZoom: 10
+        });
+
+        // Add dark tile layer
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap contributors © CARTO',
+            subdomains: 'abcd',
+            maxZoom: 20
+        }).addTo(map);
+
+        // Province data with disease clusters
+        const provinces = [
+            {name: "Xinjiang", lat: 43.7928, lon: 87.6272, clusters: 4, diseases: ["Tuberculosis", "Measles", "Hepatitis C", "H5N1"], epicenter: false, region: "Northwest"},
+            {name: "Tibet", lat: 29.6520, lon: 91.1720, clusters: 4, diseases: ["Measles", "Anthrax", "H5N1", "Echinococcosis"], epicenter: false, region: "Northwest"},
+            {name: "Qinghai", lat: 36.6171, lon: 101.7782, clusters: 3, diseases: ["Anthrax", "Measles", "Hepatitis B"], epicenter: false, region: "Northwest"},
+            {name: "Gansu", lat: 36.0611, lon: 103.8343, clusters: 3, diseases: ["Anthrax", "Hepatitis C", "Syphilis"], epicenter: false, region: "Northwest"},
+            {name: "Inner Mongolia", lat: 40.8183, lon: 111.7656, clusters: 4, diseases: ["Brucellosis", "Hemorrhagic Fever", "Syphilis", "Hepatitis C"], epicenter: false, region: "North"},
+            {name: "Heilongjiang", lat: 45.7570, lon: 126.6420, clusters: 4, diseases: ["Hemorrhagic Fever", "Hepatitis C", "Brucellosis", "H5N1"], epicenter: true, region: "Northeast"},
+            {name: "Jilin", lat: 43.8372, lon: 126.5497, clusters: 2, diseases: ["Hemorrhagic Fever", "Brucellosis"], epicenter: false, region: "Northeast"},
+            {name: "Liaoning", lat: 41.8040, lon: 123.4286, clusters: 3, diseases: ["Hepatitis C", "Brucellosis", "H5N1"], epicenter: false, region: "Northeast"},
+            {name: "Beijing", lat: 39.9042, lon: 116.4074, clusters: 4, diseases: ["SARS", "HFMD", "H1N1", "Measles"], epicenter: false, region: "North"},
+            {name: "Hebei", lat: 38.0370, lon: 114.4695, clusters: 3, diseases: ["HFMD", "Measles", "Japanese Encephalitis"], epicenter: false, region: "North"},
+            {name: "Shanxi", lat: 37.8570, lon: 112.5630, clusters: 2, diseases: ["Japanese Encephalitis", "Brucellosis"], epicenter: false, region: "North"},
+            {name: "Shandong", lat: 36.6677, lon: 117.0208, clusters: 2, diseases: ["Japanese Encephalitis", "HFMD"], epicenter: false, region: "East"},
+            {name: "Henan", lat: 34.7658, lon: 113.7538, clusters: 2, diseases: ["Japanese Encephalitis", "Hepatitis B"], epicenter: false, region: "Central"},
+            {name: "Hubei", lat: 30.5928, lon: 114.3055, clusters: 3, diseases: ["COVID-19 (Epicenter)", "H1N1", "Leptospirosis"], epicenter: true, region: "Central"},
+            {name: "Anhui", lat: 31.8257, lon: 117.2264, clusters: 1, diseases: ["Leptospirosis"], epicenter: false, region: "Central"},
+            {name: "Jiangsu", lat: 32.0603, lon: 118.7969, clusters: 1, diseases: ["H7N9"], epicenter: false, region: "East"},
+            {name: "Shanghai", lat: 31.2304, lon: 121.4737, clusters: 2, diseases: ["H7N9", "HFMD"], epicenter: false, region: "East"},
+            {name: "Zhejiang", lat: 30.2741, lon: 120.1551, clusters: 2, diseases: ["H7N9", "HFMD"], epicenter: true, region: "East"},
+            {name: "Fujian", lat: 26.0745, lon: 119.2965, clusters: 2, diseases: ["Leptospirosis", "Dengue"], epicenter: false, region: "East"},
+            {name: "Sichuan", lat: 30.5728, lon: 104.0668, clusters: 4, diseases: ["Japanese Encephalitis", "Anthrax", "Leptospirosis", "H5N1"], epicenter: true, region: "Southwest"},
+            {name: "Chongqing", lat: 29.5630, lon: 106.5516, clusters: 2, diseases: ["Japanese Encephalitis", "Leptospirosis"], epicenter: false, region: "Southwest"},
+            {name: "Guizhou", lat: 26.5783, lon: 106.7135, clusters: 3, diseases: ["Japanese Encephalitis", "Leptospirosis", "H5N1"], epicenter: true, region: "Southwest"},
+            {name: "Yunnan", lat: 25.0406, lon: 102.7121, clusters: 4, diseases: ["Japanese Encephalitis", "Malaria", "Dengue", "H5N1"], epicenter: false, region: "Southwest"},
+            {name: "Guangxi", lat: 22.8170, lon: 108.3665, clusters: 4, diseases: ["Leptospirosis", "Syphilis", "HFMD", "Dengue"], epicenter: false, region: "South"},
+            {name: "Guangdong", lat: 23.1291, lon: 113.2644, clusters: 5, diseases: ["Dengue", "HFMD", "Rabies", "SARS", "AIDS"], epicenter: true, region: "South"},
+            {name: "Hainan", lat: 19.1960, lon: 109.7453, clusters: 2, diseases: ["Dengue", "HFMD"], epicenter: false, region: "South"},
+            {name: "Hunan", lat: 28.1987, lon: 112.9830, clusters: 2, diseases: ["Japanese Encephalitis", "HFMD"], epicenter: false, region: "Central"},
+            {name: "Jiangxi", lat: 27.6140, lon: 115.8577, clusters: 2, diseases: ["Leptospirosis", "HFMD"], epicenter: false, region: "Central"},
+            {name: "Shaanxi", lat: 34.2658, lon: 108.9541, clusters: 2, diseases: ["Japanese Encephalitis", "Hemorrhagic Fever"], epicenter: false, region: "Northwest"},
+            {name: "Ningxia", lat: 38.4681, lon: 106.2731, clusters: 1, diseases: ["Brucellosis"], epicenter: false, region: "Northwest"}
+        ];
+
+        // Function to determine circle properties based on cluster count
+        function getCircleStyle(clusters, epicenter) {
+            let radius, color, weight;
+            
+            if (epicenter) {
+                radius = 25;
+                color = '#ff4444';
+                weight = 3;
+            } else if (clusters >= 4) {
+                radius = 20;
+                color = '#ff6b6b';
+                weight = 2.5;
+            } else if (clusters >= 2) {
+                radius = 16;
+                color = '#ff9999';
+                weight = 2;
+            } else {
+                radius = 12;
+                color = '#ffcccc';
+                weight = 1.5;
+            }
+            
+            return { radius, color, weight };
+        }
+
+        // Add markers for each province
+        provinces.forEach(province => {
+            const style = getCircleStyle(province.clusters, province.epicenter);
+            
+            // Create circle marker
+            const circle = L.circleMarker([province.lat, province.lon], {
+                radius: style.radius,
+                fillColor: style.color,
+                color: '#fff',
+                weight: style.weight,
+                opacity: 1,
+                fillOpacity: 0.7
+            }).addTo(map);
+            
+            // Create popup content
+            let popupContent = `
+                <div class="popup-title">${province.name}</div>
+                <div style="color: #a8dadc; font-size: 11px; margin-bottom: 8px;">${province.region} China</div>
+                <div style="color: #4da6ff; font-weight: bold; margin-bottom: 5px;">
+                    ${province.clusters} Disease Cluster${province.clusters > 1 ? 's' : ''} Detected
+                </div>
+            `;
+            
+            if (province.epicenter) {
+                popupContent += `<div class="popup-epicenter">MAJOR EPICENTER</div>`;
+            }
+            
+            popupContent += `<div style="margin-top: 10px; color: #ccc; font-size: 11px; font-weight: bold;">Diseases Detected (SaTScan p<0.01):</div>`;
+            popupContent += `<ul class="disease-list">`;
+            province.diseases.forEach(disease => {
+                popupContent += `<li style="color: #fff; font-size: 11px;">• ${disease}</li>`;
+            });
+            popupContent += `</ul>`;
+            
+            circle.bindPopup(popupContent, {
+                maxWidth: 300,
+                className: 'custom-popup'
+            });
+            
+            // Add pulsing effect for epicenters
+            if (province.epicenter) {
+                const pulseCircle = L.circleMarker([province.lat, province.lon], {
+                    radius: style.radius * 1.5,
+                    fillColor: style.color,
+                    color: style.color,
+                    weight: 0,
+                    opacity: 0,
+                    fillOpacity: 0.3
+                }).addTo(map);
+                
+                // Animate pulse
+                let growing = true;
+                let currentRadius = style.radius * 1.5;
+                setInterval(() => {
+                    if (growing) {
+                        currentRadius += 0.5;
+                        if (currentRadius >= style.radius * 2) growing = false;
+                    } else {
+                        currentRadius -= 0.5;
+                        if (currentRadius <= style.radius * 1.5) growing = true;
+                    }
+                    pulseCircle.setRadius(currentRadius);
+                }, 100);
+            }
+            
+            // Add label for major provinces
+            if (province.clusters >= 3 || province.epicenter) {
+                L.marker([province.lat, province.lon], {
+                    icon: L.divIcon({
+                        className: 'province-label',
+                        html: `<div style="color: white; font-size: 11px; font-weight: bold; text-shadow: 1px 1px 3px rgba(0,0,0,0.8); white-space: nowrap;">${province.name}</div>`,
+                        iconSize: [100, 20],
+                        iconAnchor: [50, -25]
+                    })
+                }).addTo(map);
+            }
+        });
+
+        // Add title overlay
+        const titleControl = L.control({position: 'topleft'});
+        titleControl.onAdd = function(map) {
+            const div = L.DomUtil.create('div', 'map-title');
+            div.innerHTML = `
+                <div style="background: rgba(26, 26, 46, 0.9); padding: 15px 20px; border-radius: 10px; backdrop-filter: blur(10px); box-shadow: 0 4px 12px rgba(0,0,0,0.5);">
+                    <div style="color: #4da6ff; font-size: 18px; font-weight: bold; margin-bottom: 5px;">AgnoSci BSADA Platform</div>
+                    <div style="color: #a8dadc; font-size: 13px;">SaTScan Algorithm Validation: China Disease Clusters (2004-2021)</div>
+                </div>
+            `;
+            return div;
+        };
+        titleControl.addTo(map);
+    </script>
+</body>
+</html>
